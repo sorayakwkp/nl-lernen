@@ -268,7 +268,7 @@ const stats=()=>{const t=S.days[dk(new Date())]||0;$("mins").textContent=Math.mi
 document.querySelectorAll("[data-bonus]").forEach(b=>b.onclick=()=>{const k=dk(new Date());S.days[k]=(S.days[k]||0)+60*b.dataset.bonus;save();stats();$("calmsg").textContent="Eingetragen. Goed gedaan!"});
 
 /* Ansichten */
-const show=v=>{stopListen();document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));scrollTo(0,0)};
+const show=v=>{stopListen();if(v==="mission"||v==="test")setTimeout(()=>loadASR().catch(()=>{}),300);document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));scrollTo(0,0)};
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
 
 /* Kalender */
@@ -332,7 +332,7 @@ let cur=0,hidden=false;
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\b22\b/g,"tweeentwintig").split(/\s+/).filter(Boolean);
 const score=(target,said)=>{const pool=[...norm(said)];const tw=norm(target);let hit=0;const parts=tw.map(w=>{const i=pool.indexOf(w);if(i>-1){pool.splice(i,1);hit++;return[w,1]}return[w,0]});return{p:Math.round(hit/tw.length*100),parts}};
 const dots=()=>{$("dots").innerHTML=S_.map((_,i)=>`<i class="${S.m[i]?"m":""} ${i===cur?"c":""}"></i>`).join("")};
-const mission=()=>{const s=S_[cur];$("nl").textContent=s.nl;$("nl").classList.toggle("hid",hidden);$("de").textContent="DE · "+s.de;$("en").textContent="EN · "+s.en;$("tip").textContent=s.tip;$("say").value="";$("res").innerHTML="";$("live").textContent=IOS?"Tippe aufs Mikrofon, dann sprich über die Tastatur":"Tippen und den Satz sprechen";if($("dict")){$("dict").value="";$("dict").hidden=true}dots()};
+const mission=()=>{const s=S_[cur];$("nl").textContent=s.nl;$("nl").classList.toggle("hid",hidden);$("de").textContent="DE · "+s.de;$("en").textContent="EN · "+s.en;$("tip").textContent=s.tip;$("say").value="";$("res").innerHTML="";$("live").textContent="Tippe aufs Mikrofon und sprich den Satz.";if($("dict")){$("dict").value="";$("dict").hidden=true}dots()};
 const judge=said=>{const s=S_[cur];const{p,parts}=score(s.nl,said);let note;
  if(p>=80){if(!S.m[cur]){S.m[cur]=1;S.xp+=20;note="Geschafft! +20 XP"}else{S.xp+=5;note="Sitzt! +5 XP"}}else note="Fast! Hör dir die roten Wörter langsam an.";
  save();stats();dots();cal();
@@ -353,14 +353,47 @@ let dictT=null;
 const dictMode=()=>{const d=$("dict");d.hidden=false;$("dicthelp").hidden=false;d.value="";$("res").innerHTML="";try{player.pause()}catch(e){}d.focus();$("live").textContent="Tippe auf der Tastatur unten rechts aufs Mikrofon und sprich den Satz."};
 $("dict").addEventListener("input",()=>{clearTimeout(dictT);const v=$("dict").value.trim();if(!v)return;$("live").textContent="„"+v+"“";dictT=setTimeout(()=>{judge($("dict").value)},1600)});
 $("dict").addEventListener("blur",()=>{clearTimeout(dictT);const v=$("dict").value.trim();if(v&&!$("res").textContent)judge(v)});
-$("mic").onclick=()=>{if(IOS){dictMode();return}
- if(cur_cb){$("live").textContent="Ich höre noch zu … sprich einfach.";return}
- if(micUsed&&SR){reloadTo("mission",cur,"Bereit für den nächsten Versuch: tippe aufs Mikrofon.");return}
- $("mic").classList.add("on");$("live").textContent="Gleich geht's los …";$("res").innerHTML="";
- listen(t=>$("live").textContent="„"+t+"“",(t,alts)=>{$("mic").classList.remove("on");const cands=[t,...alts].filter(Boolean);if(!cands.length){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}
-  const best=cands.reduce((a,b)=>score(S_[cur].nl,b).p>score(S_[cur].nl,a).p?b:a);$("live").textContent="„"+best+"“";judge(best)},
-  m=>{$("mic").classList.remove("on");if(m==="STUCK")stuckMsg($("live"));else $("live").textContent=m});
- setTimeout(()=>{if(cur_cb&&$("mic").classList.contains("on")&&$("live").textContent.startsWith("Gleich"))$("live").textContent="Ich höre zu … sprich jetzt."},2400)};
+/* ===== Eigene Spracherkennung (Whisper, läuft direkt im Browser) =====
+   Aufnahme über das Mikrofon (getUserMedia), Erkennung mit dem Whisper-Modell auf dem Gerät.
+   Unabhängig von Safaris fehlerhafter Web-Spracherkennung, kostenlos, nichts verlässt das Handy. */
+let asrP=null,asrReady=false,asrPct=0;
+const asrStatus=()=>{if(asrReady)return;const m="Spracherkennung wird einmalig geladen … "+asrPct+" % (am besten im WLAN)";const l=$("live");if(l&&$("mic").classList.contains("on")===false&&!$("res").textContent)l.textContent=m;const ms=$("mstat");if(ms&&ms.dataset.loading)ms.textContent=m};
+const loadASR=()=>{if(asrP)return asrP;const files={};
+ asrP=import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1").then(T=>{T.env.allowLocalModels=false;
+  return T.pipeline("automatic-speech-recognition","Xenova/whisper-base",{dtype:"q8",device:"wasm",progress_callback:p=>{if(p.status==="progress"&&p.total){files[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in files){l+=files[k][0];t+=files[k][1]}asrPct=Math.round(l/t*100);asrStatus()}}})})
+ .then(a=>{asrReady=true;if(!$("res").textContent&&!$("mic").classList.contains("on"))$("live").textContent="Tippe aufs Mikrofon und sprich den Satz.";return a})
+ .catch(e=>{asrP=null;throw e});
+ return asrP};
+let recStop=null,recording=false;
+const record=()=>new Promise(async(resolve,reject)=>{let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){reject(e);return}
+ recording=true;const chunks=[];const mime=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||"";
+ const mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();const an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);const buf=new Float32Array(an.fftSize);
+ let heard=false,quietSince=0,t0=performance.now(),raf=0,done=false;
+ const finish=()=>{if(done)return;done=true;cancelAnimationFrame(raf);try{mr.state!=="inactive"&&mr.stop()}catch(e){}};
+ recStop=finish;
+ mr.onstop=async()=>{recording=false;recStop=null;stream.getTracks().forEach(t=>t.stop());
+  try{if(!heard){ac.close();resolve(null);return}
+   const ab=await new Blob(chunks,{type:mr.mimeType||mime}).arrayBuffer();
+   const dec=await new Promise((ok,no)=>{const p=ac.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)});ac.close();
+   const len=Math.ceil(dec.duration*16000);const off=new OfflineAudioContext(1,len,16000);const src=off.createBufferSource();src.buffer=dec;src.connect(off.destination);src.start();
+   const out=await off.startRendering();resolve(out.getChannelData(0))}catch(e){reject(e)}};
+ const tick=()=>{an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];const rms=Math.sqrt(s/buf.length);const now=performance.now();
+  if(rms>0.02){heard=true;quietSince=0}else if(heard){if(!quietSince)quietSince=now;if(now-quietSince>1300)return finish()}
+  if(!heard&&now-t0>7000)return finish();if(now-t0>12000)return finish();raf=requestAnimationFrame(tick)};
+ mr.start();raf=requestAnimationFrame(tick)});
+const transcribe=async audio=>{const asr=await loadASR();const out=await asr(audio,{language:"dutch",task:"transcribe"});return (out&&out.text||"").trim()};
+const micErr=e=>e&&e.name==="NotAllowedError"?"Mikrofon nicht erlaubt. iPhone: Einstellungen → Apps → Safari → Mikrofon → Erlauben, dann neu laden.":"Fehler: "+(e&&e.message||e);
+$("mic").onclick=async()=>{if(recording){recStop&&recStop();return}
+ $("dict").hidden=true;$("dicthelp").hidden=true;try{player.pause()}catch(e){}
+ $("res").innerHTML="";$("mic").classList.add("on");$("live").textContent="Ich höre zu … sprich jetzt.";loadASR().catch(()=>{});
+ let audio;try{audio=await record()}catch(e){$("mic").classList.remove("on");$("live").textContent=micErr(e);return}
+ $("mic").classList.remove("on");
+ if(!audio){$("live").textContent="Ich habe nichts gehört. Tippe und sprich gleich los.";return}
+ $("live").textContent=asrReady?"Ich werte aus …":"Gleich fertig: die Spracherkennung lädt noch …";
+ try{const t=await transcribe(audio);if(!t){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}$("live").textContent="„"+t+"“";judge(t)}
+ catch(e){$("live").textContent="Die Spracherkennung konnte nicht geladen werden. Prüfe die Internetverbindung und tippe nochmal."}};
 
 /* Spiel */
 let g={r:0,score:0,item:null,t:null,lock:false};
@@ -383,7 +416,11 @@ $("vtest").onclick=()=>{lastErr="";const has="speechSynthesis" in window,vs=has?
  $("vstat").textContent=!has?"Keine Sprachausgabe in diesem Browser.":(vs.length?"Stimme: "+vs.map(v=>v.name).join(", ")+".":"Keine niederländische Stimme gefunden, ich versuche es trotzdem.")+" Spreche …";
  started=false;const t0=Date.now();speak("Hoi Soraya! Welkom in Rotterdam.").then(()=>{const ms=Date.now()-t0;$("vstat").textContent+=" ["+(started?"gestartet":"nicht gestartet")+", "+(ms/1000).toFixed(1)+" s, Stimmen gesamt: "+speechSynthesis.getVoices().length+(navigator.audioSession?", Audio-Modus: "+navigator.audioSession.type:"")+"]"+(lastErr?" "+lastErr:" Hast du es gehört?")});
  setTimeout(()=>{if(!started&&!lastErr)$("vstat").textContent+=" Nach 4 s noch nichts gestartet."},4000)};
-$("mtest").onclick=()=>{$("mstat").textContent="Ich höre zu …";listen(t=>$("mstat").textContent="„"+t+"“",t=>{const p=score("Ik studeer rechten",t).p;$("mstat").innerHTML="";const s=document.createElement("span");s.className=p>=67?"ok":"bad";s.textContent="„"+(t||"…")+"“ · "+(p>=67?"Mikrofon funktioniert!":"Nicht ganz erkannt, probier es nochmal.");$("mstat").append(s)},m=>{if(m==="STUCK")stuckMsg($("mstat"));else $("mstat").textContent=m})};
+$("mtest").onclick=async()=>{const ms=$("mstat");if(recording){recStop&&recStop();return}ms.textContent="Ich höre zu … sag: „Ik studeer rechten“";loadASR().catch(()=>{});
+ let a;try{a=await record()}catch(e){ms.textContent=micErr(e);return}if(!a){ms.textContent="Nichts gehört. Nochmal tippen.";return}
+ ms.dataset.loading="1";ms.textContent=asrReady?"Ich werte aus …":"Spracherkennung lädt …";
+ try{const t=await transcribe(a);delete ms.dataset.loading;const p=score("Ik studeer rechten",t).p;ms.innerHTML="";const sp=document.createElement("span");sp.className=p>=67?"ok":"bad";sp.textContent="„"+(t||"…")+"“ · "+(p>=67?"Mikrofon funktioniert!":"Nicht ganz erkannt, probier es nochmal.");ms.append(sp)}
+ catch(e){delete ms.dataset.loading;ms.textContent="Spracherkennung konnte nicht laden: "+(e&&e.message||e)}};
 $("exp").onclick=async()=>{const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$("code").value=c;try{await navigator.clipboard.writeText(c);$("cstat").textContent="Kopiert."}catch(e){$("code").select();$("cstat").textContent="Code markiert, bitte kopieren."}};
 $("imp").onclick=()=>{try{merge(JSON.parse(decodeURIComponent(escape(atob($("code").value.trim())))));save();stats();cal();dots();$("cstat").textContent="Übernommen!"}catch(e){$("cstat").textContent="Der Code passt nicht."}};
 
@@ -394,6 +431,7 @@ $("snd").innerHTML=SND.map((s,i)=>`<button data-s="${i}"><b>${s.l}</b> · ${s.ex
 document.querySelectorAll("#snd button").forEach(b=>b.onclick=()=>speak(SND[b.dataset.s].ex.replace(/,/g,"."),.6));
 try{const rs=JSON.parse(sessionStorage.getItem("nl-resume")||"null");if(rs){sessionStorage.removeItem("nl-resume");cur=rs.cur||0;hidden=!!rs.hidden;$("hide").textContent=hidden?"Text zeigen":"Text verbergen";show(rs.v||"mission");window._resumeMsg=rs.msg||""}}catch(e){}
 stats();cal();mission();try{if(window._resumeMsg){$("live").textContent=window._resumeMsg;$("mstat").textContent=window._resumeMsg}}catch(e){}
+if(location.hash==="#selftest"){show("test");(async()=>{const ms=$("mstat");ms.dataset.loading="1";try{const ab=await (await fetch("audio/s5.mp3")).arrayBuffer();const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();const d=await ac.decodeAudioData(ab);const off=new OfflineAudioContext(1,Math.ceil(d.duration*16000),16000);const sr=off.createBufferSource();sr.buffer=d;sr.connect(off.destination);sr.start();const o=await off.startRendering();const t0=performance.now();const t=await transcribe(o.getChannelData(0));delete ms.dataset.loading;ms.textContent="SELFTEST: „"+t+"“ in "+Math.round(performance.now()-t0)+" ms"}catch(e){delete ms.dataset.loading;ms.textContent="SELFTEST FEHLER: "+(e&&e.message||e)}})()}
 $("gbest").textContent=S.best?S.best+" / 10":"–";
 }
 </script>
