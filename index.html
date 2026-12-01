@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="Hoi Soraya">
+<meta name="theme-color" content="#2443b8">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Hoi Soraya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning app: playful, warm, clear
+   IDEA Delft-blue tiles: every advent door is a hand-painted Dutch tile
+   PICTURE cobalt header with a Rotterdam skyline (Erasmusbrug, Euromast, cube houses) and the tile calendar
+   COLOUR Delft cobalt #2443b8, tulip #ff4d6d, sun #ffc53d, mint #1fae7a on white; night #0c1233
+   TYPE Fredoka + Nunito
+   LAYOUT header band with stat chips, then the active view; bottom tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1233);--ink:light-dark(#141b3d,#eef1ff);--mut:light-dark(#5a6488,#a9b3dc);--soft:light-dark(#f1f4ff,#151d4a);--line:light-dark(#d9e0fb,#26306a);--tile:light-dark(#ffffff,#141c48);--delft:#2443b8;--delft2:light-dark(#2443b8,#7d96ff);--deep:#16287a;--tulip:#ff4d6d;--sun:#ffc53d;--mint:#1fae7a;--sh:light-dark(0 6px 20px rgba(36,67,184,.12),0 6px 20px rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;letter-spacing:-.01em;line-height:1.08;margin:0}
+button{font:inherit;cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+svg{display:block}
+.top{position:relative;background:linear-gradient(180deg,#2443b8,#1b3496);color:#fff;padding:22px max(16px,5vw) 18px;overflow:hidden}
+.sky{position:absolute;inset:auto 0 0 0;height:96px;pointer-events:none}
+.top h1{position:relative;font-size:clamp(30px,6vw,46px)}
+.top p{position:relative;margin:4px 0 0;opacity:.9}
+.chips{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
+@media(max-width:600px){.chips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chip{background:var(--tile);color:var(--ink);border-radius:18px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.chip b{display:block;font:700 24px/1 Fredoka,sans-serif;white-space:nowrap}
+.chip span{font-size:13px;color:var(--mut)}
+.ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ring{width:40px;height:40px;flex:none}
+.wrap{max-width:980px;margin:0 auto;padding:22px max(16px,4vw)}
+.view{display:none}.view.on{display:block}
+h2{font-size:30px;margin-bottom:4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.cal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+@media(max-width:640px){.cal{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}}
+.door{position:relative;aspect-ratio:1;border-radius:14px;padding:0;background:var(--tile);border:2px solid var(--delft2);box-shadow:var(--sh);display:grid;place-items:center;overflow:hidden;transition:transform .15s}
+.door::before{content:"";position:absolute;inset:5px;border:1.5px solid color-mix(in srgb,var(--delft2) 55%,transparent);border-radius:9px;background:radial-gradient(circle at 0 0,color-mix(in srgb,var(--delft2) 35%,transparent) 0 9px,transparent 10px),radial-gradient(circle at 100% 0,color-mix(in srgb,var(--delft2) 35%,transparent) 0 9px,transparent 10px),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--delft2) 35%,transparent) 0 9px,transparent 10px),radial-gradient(circle at 100% 100%,color-mix(in srgb,var(--delft2) 35%,transparent) 0 9px,transparent 10px)}
+.door .n{position:relative;font:700 clamp(24px,5vw,36px)/1 Fredoka,sans-serif;color:var(--delft2)}
+.door .t{position:absolute;left:4px;right:4px;bottom:9px;font-size:11px;line-height:1.1;color:var(--mut);text-align:center}
+.door.open{background:var(--delft);border-color:var(--delft)}
+.door.open .n{color:#fff}.door.open .t{color:#dfe6ff}
+.door.open::before{border-color:rgba(255,255,255,.4);background:radial-gradient(circle at 0 0,rgba(255,255,255,.25) 0 9px,transparent 10px),radial-gradient(circle at 100% 100%,rgba(255,255,255,.25) 0 9px,transparent 10px)}
+.door.done{background:var(--mint);border-color:var(--mint)}
+.door.done .n,.door.done .t{color:#fff}
+.door.lock{opacity:.6}
+.door.open .n,.door.done .n{transform:translateY(-9px)}
+.door .t{font-size:10.5px}
+.door:active{transform:scale(.96)}
+.door.shake{animation:sh .35s}
+@keyframes sh{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+.msg{min-height:24px;color:var(--mut);margin:14px 0 0}
+.panel{background:var(--soft);border-radius:20px;padding:16px 18px;margin-top:18px}
+.card{background:var(--tile);border:2px solid var(--line);border-radius:26px;padding:clamp(18px,4vw,30px);box-shadow:var(--sh)}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.dots i{width:22px;height:8px;border-radius:8px;background:var(--line)}
+.dots i.m{background:var(--mint)}.dots i.c{background:var(--delft2)}.dots i.m.c{background:var(--mint);box-shadow:0 0 0 2px var(--delft2)}
+.nl{font:600 clamp(26px,5.5vw,40px)/1.15 Fredoka,sans-serif;margin:4px 0 12px;color:var(--delft2)}
+.nl.hid{filter:blur(10px);user-select:none}
+.tr{color:var(--mut);margin:2px 0}
+.tip{background:color-mix(in srgb,var(--sun) 22%,transparent);border-radius:14px;padding:10px 14px;margin:14px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pri{background:var(--delft);color:#fff;font-weight:700;box-shadow:0 4px 0 var(--deep)}
+.pri:active{transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
+.sec{background:var(--soft);font-weight:700;color:var(--delft2)}
+.round{width:52px;height:52px;border-radius:50%;padding:0;display:grid;place-items:center}
+.speak{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:22px;padding-top:20px;border-top:2px dashed var(--line)}
+.mic{width:84px;height:84px;border-radius:50%;background:var(--tulip);color:#fff;display:grid;place-items:center;box-shadow:0 5px 0 #c42446}
+.mic.on{animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,77,109,.55),0 5px 0 #c42446}100%{box-shadow:0 0 0 22px rgba(255,77,109,0),0 5px 0 #c42446}}
+.live{min-height:28px;font-size:18px;text-align:center;color:var(--mut)}
+.res{margin-top:12px;font-size:18px;line-height:1.9;text-align:center}
+.w{padding:2px 8px;border-radius:8px;margin:0 2px;white-space:nowrap}
+.w.y{background:color-mix(in srgb,var(--mint) 25%,transparent)}
+.w.x{background:color-mix(in srgb,var(--tulip) 22%,transparent)}
+.pct{font:700 22px Fredoka,sans-serif}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;min-height:48px;border-radius:14px;border:2px solid var(--line);padding:10px 14px;background:var(--bg);color:var(--ink)}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opts button{background:var(--soft);text-align:left;padding:12px 16px;font-weight:600;border:2px solid transparent}
+.opts button.y{background:var(--mint);color:#fff}.opts button.x{background:var(--tulip);color:#fff}
+.snd{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:12px}
+.snd button{background:var(--tile);text-align:left;padding:10px 14px;border:2px solid var(--line)}
+.snd b{font:600 20px Fredoka,sans-serif;color:var(--delft2)}
+.timer{height:12px;background:var(--soft);border-radius:12px;overflow:hidden;margin-top:14px}
+.timer i{display:block;height:100%;background:var(--sun);width:100%}
+.big{font:700 60px/1 Fredoka,sans-serif;color:var(--delft2)}
+.nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--tile);border-top:2px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--mut);background:none;padding:4px}
+.nav button.on{color:var(--delft2)}
+details summary{cursor:pointer;font-weight:800;min-height:32px;color:var(--delft2)}
+ol{padding-left:1.3em}
+.ok{color:var(--mint);font-weight:700}.bad{color:var(--tulip);font-weight:700}
+@media(prefers-reduced-motion:reduce){.mic.on,.door.shake{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg class="sky" viewBox="0 0 400 96" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="rgba(255,255,255,.10)">
+      <rect x="0" y="78" width="400" height="18"/>
+      <rect x="18" y="52" width="22" height="30"/><rect x="44" y="40" width="16" height="42"/><rect x="64" y="58" width="26" height="24"/>
+      <rect x="300" y="46" width="18" height="36"/><rect x="322" y="30" width="14" height="52"/><rect x="340" y="56" width="30" height="26"/><rect x="374" y="44" width="20" height="38"/>
+    </g>
+    <g fill="rgba(255,255,255,.16)">
+      <rect x="118" y="10" width="4" height="72"/><circle cx="120" cy="22" r="7"/><rect x="117" y="2" width="6" height="10"/>
+      <g transform="translate(250 70)"><rect x="-9" y="-9" width="18" height="18" transform="rotate(45)"/></g>
+      <g transform="translate(274 70)"><rect x="-9" y="-9" width="18" height="18" transform="rotate(45)"/></g>
+      <rect x="246" y="76" width="2" height="8"/><rect x="270" y="76" width="2" height="8"/>
+    </g>
+    <g stroke="rgba(255,255,255,.22)" stroke-width="1.4" fill="none">
+      <path d="M190 82 L206 18" stroke-width="4"/>
+      <path d="M206 18 L150 78 M206 18 L160 78 M206 18 L170 78 M206 18 L180 78 M206 18 L230 78 M206 18 L242 78"/>
+      <path d="M140 78 H258" stroke-width="3"/>
+    </g>
+  </svg>
+  <h1>Hoi Soraya!</h1>
+  <p>Jouw weg naar Rotterdam, één tegeltje per dag.</p>
+  <div class="chips">
+    <div class="chip"><div class="ic" style="background:color-mix(in srgb,var(--delft) 15%,transparent)"><svg width="20" height="20" viewBox="0 0 24 24" fill="#2443b8"><path d="M2 16l20-6-2-3-7 2-6-6H5l3 7-4 1-2-2H0l1 4z"/><rect x="2" y="19" width="20" height="2"/></svg></div><div><b id="cd">–</b><span>Tage bis Abflug</span></div></div>
+    <div class="chip"><div class="ic" style="background:color-mix(in srgb,var(--tulip) 18%,transparent)"><svg width="20" height="22" viewBox="0 0 20 24" fill="#ff4d6d"><path d="M10 0c1 5 8 8 8 15a8 8 0 0 1-16 0c0-4 3-6 4-9 1 3 2 4 3 4 0-3 0-6 1-10z"/></svg></div><div><b id="streak">0</b><span>Tage Streak</span></div></div>
+    <div class="chip"><div class="ic" style="background:color-mix(in srgb,var(--sun) 28%,transparent)"><svg width="22" height="22" viewBox="0 0 24 24" fill="#e0a100"><path d="M12 1l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L12 17.5 5.5 20.9l1.3-7.2L1.5 8.6l7.3-1z"/></svg></div><div><b id="xp">0</b><span>XP</span></div></div>
+    <div class="chip"><svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="var(--line)" stroke-width="6"/><circle id="ringv" cx="20" cy="20" r="16" fill="none" stroke="#1fae7a" stroke-width="6" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5" transform="rotate(-90 20 20)"/></svg><div><b id="mins">0/30</b><span>Minuten heute</span></div></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="view on" id="v-home">
+    <h2>Adventskalender</h2>
+    <p class="sub">Ab 1. Dezember öffnet sich jeden Tag ein Tegeltje. Die Türchen 1 und 2 kannst du schon jetzt testen.</p>
+    <div class="cal" id="cal"></div>
+    <p class="msg" id="calmsg" aria-live="polite"></p>
+    <div class="panel">
+      <h3>Mit Claude geplaudert?</h3>
+      <p class="sub" style="margin:4px 0 12px">Gespräche im Sprachmodus der Claude-App zählen für deine 30 Minuten.</p>
+      <div class="row"><button class="sec" data-bonus="5">+5 min</button><button class="sec" data-bonus="10">+10 min</button><button class="sec" data-bonus="15">+15 min</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-mission">
+    <h2>Türchen 1 · Mich vorstellen</h2>
+    <p class="sub">Hören, nachsprechen, weiter. Ab 80 % erkannten Wörtern sitzt ein Satz.</p>
+    <details class="panel" id="sounds" style="margin:0 0 18px">
+      <summary>Zuerst: die 6 Laute, die anders klingen</summary>
+      <div class="snd" id="snd"></div>
+    </details>
+    <div class="dots" id="dots"></div>
+    <div class="card">
+      <div class="row">
+        <button class="pri round" id="play" aria-label="Anhören"><svg width="20" height="20" viewBox="0 0 20 20" fill="#fff"><path d="M5 2l13 8-13 8z"/></svg></button>
+        <button class="sec" id="slow">Langsam</button>
+        <button class="sec" id="hide">Text verbergen</button>
+      </div>
+      <p class="nl" id="nl" style="margin-top:16px"></p>
+      <p class="tr" id="de"></p>
+      <p class="tr" id="en"></p>
+      <p class="tip" id="tip"></p>
+      <div class="speak">
+        <button class="mic" id="mic" aria-label="Sprechen"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0h-2a5 5 0 0 1-10 0zM11 18h2v4h-2z"/></svg></button>
+        <div class="live" id="live">Tippen und den Satz sprechen</div>
+      </div>
+      <div class="res" id="res" aria-live="polite"></div>
+      <details style="margin-top:12px"><summary>Tippen statt sprechen</summary><input type="text" id="say" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Satz hier eingeben oder diktieren"><div class="row" style="margin-top:10px"><button class="sec" id="check">Prüfen</button></div></details>
+      <div class="row" style="justify-content:space-between;margin-top:18px"><button class="sec" id="prev">← Zurück</button><button class="pri" id="next">Weiter →</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-game">
+    <h2>Türchen 2 · Hör-Blitz</h2>
+    <p class="sub">Du hörst einen Satz ohne Text. Wähl in 6 Sekunden, was er bedeutet. 10 Runden.</p>
+    <div class="card">
+      <div id="gstart"><button class="pri" id="gbegin">Spiel starten</button><p class="sub" style="margin-top:12px">Bestes Ergebnis: <b id="gbest">–</b></p></div>
+      <div id="gplay" hidden>
+        <div class="row" style="justify-content:space-between"><span class="sub" id="ground" style="margin:0"></span><button class="sec" id="greplay">Nochmal hören</button></div>
+        <div class="timer"><i id="gtime"></i></div>
+        <div class="opts" id="gopts"></div>
+      </div>
+      <div id="gend" hidden><p class="big" id="gscore"></p><p id="gtext"></p><button class="pri" id="gagain">Nochmal</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-test">
+    <h2>Check</h2>
+    <p class="sub">Einmal durchtippen, dann weißt du, ob alles läuft.</p>
+    <div class="card">
+      <h3>1. Stimme</h3>
+      <p class="tr" id="vstat">Ton am iPhone einschalten (Stummschalter aus), dann testen.</p>
+      <div class="row" style="margin-top:8px"><button class="pri" id="vtest">Stimme testen</button></div>
+      <h3 style="margin-top:24px">2. Mikrofon</h3>
+      <p class="tr" id="mstat">Safari fragt einmal, ob die Seite das Mikrofon verwenden darf. Tippe auf „Erlauben“ und sag: „Ik studeer rechten“.</p>
+      <div class="row" style="margin-top:8px"><button class="pri" id="mtest">Mikrofon testen</button></div>
+      <h3 style="margin-top:24px">3. Fortschritt mitnehmen</h3>
+      <p class="tr">Dein Fortschritt liegt auf diesem Gerät. Willst du auf einem anderen Gerät weitermachen, kopier hier den Code und füg ihn dort ein.</p>
+      <div class="row" style="margin-top:8px"><button class="sec" id="exp">Code kopieren</button></div>
+      <textarea id="code" rows="3" style="margin-top:10px" placeholder="Code hier einfügen"></textarea>
+      <div class="row" style="margin-top:8px"><button class="sec" id="imp">Code übernehmen</button><span id="cstat" class="tr"></span></div>
+    </div>
+    <details class="panel">
+      <summary>Mikrofon geht nicht?</summary>
+      <ol>
+        <li>Einstellungen → Siri → „Siri & Diktieren“ bzw. Einstellungen → Allgemein → Tastatur → „Diktierfunktion“ einschalten.</li>
+        <li>In Safari links in der Adressleiste auf das Symbol tippen → Website-Einstellungen → Mikrofon → Erlauben.</li>
+        <li>Die Seite in Safari selbst öffnen, nicht in einer anderen App.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+
+<nav class="nav" aria-label="Bereiche">
+  <button class="on" data-v="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Kalender</button>
+  <button data-v="mission"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>Sprechen</button>
+  <button data-v="game"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Spiel</button>
+  <button data-v="test"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12l5 5L20 6"/></svg>Check</button>
+</nav>
+
+<script>
+{
+const S_=[
+ {nl:"Hoi, ik ben Soraya.",de:"Hi, ich bin Soraya.",en:"Hi, I'm Soraya.",tip:"„Hoi“ ist das lockere Hallo. „ik ben“ klingt fast wie im Deutschen."},
+ {nl:"Ik ben tweeëntwintig jaar oud.",de:"Ich bin 22 Jahre alt.",en:"I'm 22 years old.",tip:"Zahlen wie im Deutschen verkehrt herum: twee-ën-twintig = zwei-und-zwanzig."},
+ {nl:"Ik kom uit Oostenrijk, uit Bregenz.",de:"Ich komme aus Österreich, aus Bregenz.",en:"I'm from Austria, from Bregenz.",tip:"„ui“ klingt etwa wie „eu“ mit runden Lippen. Oostenrijk = Ost-Reich."},
+ {nl:"Bregenz ligt aan het Bodenmeer.",de:"Bregenz liegt am Bodensee.",en:"Bregenz is on Lake Constance.",tip:"meer = See, zee = Meer. Ein klassischer falscher Freund."},
+ {nl:"Maar ik woon nu in Wenen.",de:"Aber ich wohne jetzt in Wien.",en:"But I live in Vienna now.",tip:"Wien heißt Wenen. „maar“ = aber, „nu“ = jetzt."},
+ {nl:"Ik studeer rechten aan de Universiteit van Wenen.",de:"Ich studiere Jus an der Uni Wien.",en:"I study law at the University of Vienna.",tip:"Jus heißt rechten, wie „die Rechte“."},
+ {nl:"Ik doe hier een semester Erasmus.",de:"Ich mache hier ein Erasmus-Semester.",en:"I'm doing an Erasmus semester here.",tip:"„doe“ spricht man „du“, wie englisch do."},
+ {nl:"Ik werk bij een advocatenkantoor, in het burgerlijk recht.",de:"Ich arbeite in einer Kanzlei, im Zivilrecht.",en:"I work at a law firm, in civil law.",tip:"Kanzlei = advocatenkantoor, Zivilrecht = burgerlijk recht."},
+ {nl:"Ik werk vanuit huis, dus ook hier in Rotterdam.",de:"Ich arbeite von zu Hause, also auch hier in Rotterdam.",en:"I work from home, so here in Rotterdam too.",tip:"„dus“ = also. Rotterdam wird vorne betont: ROT-terdam."},
+ {nl:"In mijn vrije tijd speel ik volleybal.",de:"In meiner Freizeit spiele ich Volleyball.",en:"In my free time I play volleyball.",tip:"„mijn“ klingt wie „mein“. Das Verb kommt vor „ik“, wie im Deutschen."},
+ {nl:"Ik speel in de hoogste divisie in Oostenrijk.",de:"Ich spiele in der höchsten Liga in Österreich.",en:"I play in the top division in Austria.",tip:"Das „g“ in hoogste ist kehlig wie das Vorarlberger „ch“. Das kannst du schon."},
+ {nl:"Ik ga ook graag naar de sportschool.",de:"Ich gehe auch gern ins Fitnessstudio.",en:"I also like going to the gym.",tip:"sportschool = Fitnessstudio, nicht Sportschule. „graag“ = gern."},
+ {nl:"In Rotterdam woon ik in een studentenhuis.",de:"In Rotterdam wohne ich in einem Studentenheim.",en:"In Rotterdam I live in student housing.",tip:"„huis“ mit dem „ui“ von uit."},
+ {nl:"En jij? Wat studeer jij?",de:"Und du? Was studierst du?",en:"And you? What do you study?",tip:"Immer eine Gegenfrage stellen, dann läuft das Gespräch."},
+ {nl:"Leuk je te ontmoeten!",de:"Schön, dich kennenzulernen!",en:"Nice to meet you!",tip:"„leuk“ ist das Lieblingswort der Niederländer: nett, schön, cool."}
+];
+const SND=[
+ {l:"g / ch",ex:"graag, goed, hoogste",d:"Kehlig wie das Vorarlberger „ch“ in „Bach“."},
+ {l:"ui",ex:"uit, huis",d:"Wie „eu“, aber mit runden Lippen."},
+ {l:"ij / ei",ex:"mijn, tijd",d:"Zwischen „ei“ und „äi“."},
+ {l:"oe",ex:"goed, doe",d:"Wie deutsches „u“."},
+ {l:"eu",ex:"leuk",d:"Wie deutsches „ö“."},
+ {l:"u",ex:"nu, dus",d:"Wie „ü“, in „dus“ kürzer."}
+];
+const DOORS=["Mich vorstellen","Hör-Blitz","Mein Jus-Studium","Small Talk","Nicht verstanden?","Boss Welt 1","Supermarkt","Bezahlen","Unterwegs","Fahrrad","Sprech-Sprint","Boss Welt 2","Café und Bar","Freunde, Pläne","Uni-Alltag","Volleyball","Kassa","Boss Welt 3","Studentenheim","Gemeinde, Bank","Gesundheit","Falsche Freunde","Boss Welt 4","Kerst-Spezial"];
+const KEY="soraya-nl-v1",GOAL=1800;
+const $=id=>document.getElementById(id);
+const dk=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+let S={days:{},xp:0,m:{},best:0};
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+let db=null,uid=null,saveT=null;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>{if(db&&uid)db.collection("data/users/"+uid).doc("progress").set(S).catch(()=>{})},4000)};
+const merge=o=>{if(!o)return;for(const k in o.days||{})S.days[k]=Math.max(S.days[k]||0,o.days[k]);S.xp=Math.max(S.xp,o.xp||0);S.best=Math.max(S.best,o.best||0);Object.assign(S.m,o.m||{})};
+
+/* Zeit & Streak */
+let last=Date.now();
+["pointerdown","keydown","input"].forEach(e=>addEventListener(e,()=>last=Date.now(),{passive:true}));
+setInterval(()=>{if(document.visibilityState==="visible"&&Date.now()-last<90000){const k=dk(new Date());S.days[k]=(S.days[k]||0)+1;if(S.days[k]%15===0)save();stats()}},1000);
+const streak=()=>{let n=0,d=new Date();if((S.days[dk(d)]||0)<GOAL)d.setDate(d.getDate()-1);while((S.days[dk(d)]||0)>=GOAL){n++;d.setDate(d.getDate()-1)}return n};
+const stats=()=>{const t=S.days[dk(new Date())]||0;$("mins").textContent=Math.min(30,Math.floor(t/60))+"/30";$("ringv").setAttribute("stroke-dashoffset",(100.5*(1-Math.min(1,t/GOAL))).toFixed(1));$("streak").textContent=streak();$("xp").textContent=S.xp;const dd=Math.ceil((new Date(2026,11,30)-new Date(new Date().toDateString()))/864e5);$("cd").textContent=dd>0?dd:"Doei!"};
+document.querySelectorAll("[data-bonus]").forEach(b=>b.onclick=()=>{const k=dk(new Date());S.days[k]=(S.days[k]||0)+60*b.dataset.bonus;save();stats();$("calmsg").textContent="Eingetragen. Goed gedaan!"});
+
+/* Ansichten */
+const show=v=>{stopListen();document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));scrollTo(0,0)};
+document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* Kalender */
+const cal=()=>{const now=new Date();$("cal").innerHTML=DOORS.map((t,i)=>{const n=i+1,ok=now>=new Date(2026,11,n)||n<=2,done=(n===1&&Object.keys(S.m).length>=S_.length)||(n===2&&S.best>=8);return `<button class="door ${done?"done":ok?"open":"lock"}" data-n="${n}" aria-label="Türchen ${n}: ${t}"><span class="n">${n}</span><span class="t">${ok?t:""}</span></button>`}).join("");
+ document.querySelectorAll(".door").forEach(d=>d.onclick=()=>{const n=+d.dataset.n;if(n===1)return show("mission");if(n===2)return show("game");if(new Date()<new Date(2026,11,n)){d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");$("calmsg").textContent="Türchen "+n+" öffnet am "+n+". Dezember."}else $("calmsg").textContent="Türchen "+n+" baue ich gerade für dich."})};
+
+/* Stimme */
+let voice=null,lastErr="";
+const pick=()=>{try{const vs=speechSynthesis.getVoices().filter(v=>/^nl/i.test(v.lang));voice=vs.find(v=>/nl-NL/i.test(v.lang))||vs[0]||null;return vs}catch(e){return[]}};
+try{pick();speechSynthesis.onvoiceschanged=pick}catch(e){}
+/* iOS: Audio auf Wiedergabe schalten, damit Stummschalter und Mikrofon die Stimme nicht blockieren */
+const audioMode=()=>{};
+let unlocked=false,started=false;
+const silentWav=(()=>{const n=8000,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))})();
+const unlock=()=>{if(unlocked)return;unlocked=true;audioMode("playback");try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}};
+
+const tts=(t,r)=>new Promise(res=>{try{if(!("speechSynthesis" in window)){lastErr="Keine Sprachausgabe in diesem Browser.";return res()}
+ audioMode("playback");unlock();
+ const go=()=>{const u=new SpeechSynthesisUtterance(t);u.lang="nl-NL";if(voice)u.voice=voice;u.rate=r||.85;u.volume=1;u.onstart=()=>started=true;u.onend=res;u.onerror=e=>{lastErr="Fehler: "+(e.error||"unbekannt");res()};speechSynthesis.speak(u);try{speechSynthesis.resume()}catch(e){}};
+ if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,120)}else go();last=Date.now()}catch(e){lastErr="Fehler: "+e.message;res()}});
+
+
+/* Aufgenommene Audiodateien (funktionieren auch, wenn die Browser-Stimme stumm bleibt) */
+const player=new Audio();player.setAttribute("playsinline","");player.preload="auto";
+const clipKey=(t,r)=>{const i=S_.findIndex(x=>x.nl===t);if(i>-1)return "s"+i+(r&&r<.8?"slow":"");const j=SND.findIndex(x=>x.ex.replace(/,/g,".")===t);if(j>-1)return "p"+j;if(t==="Hoi Soraya! Welkom in Rotterdam.")return "hello";return null};
+const speak=(t,r)=>new Promise(res=>{const k=clipKey(t,r);if(!k)return tts(t,r).then(res);audioMode("playback");last=Date.now();
+ try{player.pause();player.onended=()=>{started=true;res()};player.onerror=()=>tts(t,r).then(res);player.src="audio/"+k+".mp3";player.currentTime=0;const p=player.play();if(p)p.then(()=>started=true).catch(e=>{lastErr="Audio blockiert: "+e.name;tts(t,r).then(res)})}catch(e){tts(t,r).then(res)}});
+/* Zuhören */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+const ERR={"not-allowed":"Mikrofon nicht erlaubt. In Safari: Symbol links in der Adressleiste → Website-Einstellungen → Mikrofon → Erlauben.","service-not-allowed":"Diktieren ist am iPhone ausgeschaltet: Einstellungen → Allgemein → Tastatur → Diktierfunktion.","no-speech":"Ich habe nichts gehört. Nochmal tippen und gleich sprechen.","audio-capture":"Kein Mikrofon gefunden.","network":"Keine Verbindung zur Spracherkennung."};
+let wd=null,R=null,cur_cb=null;
+/* Eine einzige Spracherkennung, die immer wiederverwendet wird (iPhone bricht neue Instanzen oft mit "aborted" ab) */
+const getR=()=>{if(R)return R;R=new SR();R.lang="nl-NL";R.interimResults=true;R.continuous=false;R.maxAlternatives=3;
+ R.onstart=()=>{if(cur_cb)cur_cb.started=true};
+ R.onresult=e=>{const c=cur_cb;if(!c)return;let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;c.txt=t;const lr=e.results[e.results.length-1];if(lr.isFinal){c.alts=[];for(let j=0;j<lr.length;j++)c.alts.push(lr[j].transcript)}c.onLive(t)};
+ R.onerror=e=>{if(cur_cb)cur_cb.code=e.error};
+ R.onend=()=>{const c=cur_cb;if(!c)return;
+  if(!c.txt&&c.code==="aborted"&&!c.retried){c.retried=true;c.code=null;setTimeout(()=>{if(cur_cb===c){try{R.start()}catch(e){fin(c,()=>c.onErr("Tippe bitte nochmal."))}}},700);return}
+  fin(c,()=>{if(c.txt)c.onDone(c.txt,c.alts);else if(c.code==="aborted")c.onErr("Das Mikrofon war noch belegt. Tippe bitte nochmal.");else c.onErr(ERR[c.code]||(c.code?"Fehler: "+c.code:"Nichts verstanden. Nochmal tippen."))})};
+ return R};
+const fin=(c,fn)=>{if(c.done)return;c.done=true;clearTimeout(wd);if(cur_cb===c){cur_cb=null;rec=null}fn()};
+const stopListen=()=>{clearTimeout(wd);const c=cur_cb;cur_cb=null;rec=null;if(c)c.done=true;try{R&&R.abort()}catch(e){}$("mic").classList.remove("on")};
+const listen=(onLive,onDone,onErr)=>{if(!SR){onErr("Dieser Browser kann nicht zuhören. Öffne die App in Safari oder nutz „Tippen statt sprechen“.");return}
+ if(cur_cb)stopListen();
+ try{player.pause()}catch(e){}
+ const r=getR();const c={onLive,onDone,onErr,txt:"",alts:[],code:null,started:false,done:false,retried:false};cur_cb=c;rec=r;
+ wd=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(()=>{if(c.done)return;try{r.abort()}catch(e){}fin(c,()=>c.txt?c.onDone(c.txt,c.alts):c.onErr(c.started?"Nichts verstanden. Nochmal tippen.":"Das Mikrofon ist nicht angesprungen. Tippe bitte nochmal."))},1500)},12000);
+ try{r.start();last=Date.now()}catch(e){fin(c,()=>c.onErr("Mikrofon startet nicht ("+e.message+"). Tippe bitte nochmal."))}};
+
+/* Mission */
+let cur=0,hidden=false;
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\b22\b/g,"tweeentwintig").split(/\s+/).filter(Boolean);
+const score=(target,said)=>{const pool=[...norm(said)];const tw=norm(target);let hit=0;const parts=tw.map(w=>{const i=pool.indexOf(w);if(i>-1){pool.splice(i,1);hit++;return[w,1]}return[w,0]});return{p:Math.round(hit/tw.length*100),parts}};
+const dots=()=>{$("dots").innerHTML=S_.map((_,i)=>`<i class="${S.m[i]?"m":""} ${i===cur?"c":""}"></i>`).join("")};
+const mission=()=>{const s=S_[cur];$("nl").textContent=s.nl;$("nl").classList.toggle("hid",hidden);$("de").textContent="DE · "+s.de;$("en").textContent="EN · "+s.en;$("tip").textContent=s.tip;$("say").value="";$("res").innerHTML="";$("live").textContent="Tippen und den Satz sprechen";dots()};
+const judge=said=>{const s=S_[cur];const{p,parts}=score(s.nl,said);let note;
+ if(p>=80){if(!S.m[cur]){S.m[cur]=1;S.xp+=20;note="Geschafft! +20 XP"}else{S.xp+=5;note="Sitzt! +5 XP"}}else note="Fast! Hör dir die roten Wörter langsam an.";
+ save();stats();dots();cal();
+ $("res").innerHTML=parts.map(([w,ok])=>`<span class="w ${ok?"y":"x"}">${w}</span>`).join(" ")+`<br><span class="pct ${p>=80?"ok":"bad"}">${p} %</span> · ${note}`};
+$("play").onclick=()=>speak(S_[cur].nl);
+$("slow").onclick=()=>speak(S_[cur].nl,.6);
+$("hide").onclick=()=>{hidden=!hidden;$("hide").textContent=hidden?"Text zeigen":"Text verbergen";$("nl").classList.toggle("hid",hidden)};
+$("prev").onclick=()=>{stopListen();cur=(cur+S_.length-1)%S_.length;mission()};
+$("next").onclick=()=>{stopListen();cur=(cur+1)%S_.length;mission()};
+$("check").onclick=()=>{if($("say").value.trim())judge($("say").value)};
+$("mic").onclick=()=>{if(cur_cb){const c=cur_cb;try{R.stop()}catch(e){}setTimeout(()=>{if(cur_cb===c){stopListen();$("live").textContent="Gestoppt. Tippe zum Sprechen."}},1500);return}
+ $("mic").classList.add("on");$("live").textContent="Ich höre zu …";$("res").innerHTML="";
+ listen(t=>$("live").textContent="„"+t+"“",(t,alts)=>{$("mic").classList.remove("on");const cands=[t,...alts].filter(Boolean);if(!cands.length){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}
+  const best=cands.reduce((a,b)=>score(S_[cur].nl,b).p>score(S_[cur].nl,a).p?b:a);$("live").textContent="„"+best+"“";judge(best)},
+  m=>{$("mic").classList.remove("on");$("live").textContent=m})};
+
+/* Spiel */
+let g={r:0,score:0,item:null,t:null,lock:false};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const round=()=>{if(g.r>=10)return end();g.r++;g.lock=false;const idx=shuffle([...S_.keys()]);g.item=S_[idx[0]];const opts=shuffle([idx[0],idx[1],idx[2]]);
+ $("ground").textContent="Runde "+g.r+" von 10 · "+g.score+" richtig";
+ $("gopts").innerHTML=opts.map(i=>`<button data-i="${i}">${S_[i].de}</button>`).join("");
+ document.querySelectorAll("#gopts button").forEach(b=>b.onclick=()=>answer(b));
+ const bar=$("gtime");bar.style.transition="none";bar.style.width="100%";
+ speak(g.item.nl).then(()=>{if(g.lock)return;void bar.offsetWidth;bar.style.transition="width 6s linear";bar.style.width="0%";clearTimeout(g.t);g.t=setTimeout(()=>answer(null),6000)})};
+const answer=b=>{if(g.lock)return;g.lock=true;clearTimeout(g.t);const right=S_.indexOf(g.item),ok=b&&+b.dataset.i===right;
+ document.querySelectorAll("#gopts button").forEach(x=>{if(+x.dataset.i===right)x.classList.add("y");else if(x===b)x.classList.add("x")});
+ if(ok){g.score++;S.xp+=3}else speak(g.item.nl,.7);save();stats();setTimeout(round,ok?900:2600)};
+const end=()=>{$("gplay").hidden=true;$("gend").hidden=false;$("gscore").textContent=g.score+" / 10";$("gtext").textContent=g.score>=8?"Super! Türchen 2 geschafft.":"Ab 8 richtigen ist das Türchen geschafft.";if(g.score>S.best)S.best=g.score;$("gbest").textContent=S.best+" / 10";save();cal()};
+const start=()=>{g={r:0,score:0,item:null,t:null,lock:false};$("gstart").hidden=true;$("gend").hidden=true;$("gplay").hidden=false;round()};
+$("gbegin").onclick=start;$("gagain").onclick=start;$("greplay").onclick=()=>g.item&&speak(g.item.nl);
+
+/* Check */
+$("vtest").onclick=()=>{lastErr="";const has="speechSynthesis" in window,vs=has?pick():[];
+ $("vstat").textContent=!has?"Keine Sprachausgabe in diesem Browser.":(vs.length?"Stimme: "+vs.map(v=>v.name).join(", ")+".":"Keine niederländische Stimme gefunden, ich versuche es trotzdem.")+" Spreche …";
+ started=false;const t0=Date.now();speak("Hoi Soraya! Welkom in Rotterdam.").then(()=>{const ms=Date.now()-t0;$("vstat").textContent+=" ["+(started?"gestartet":"nicht gestartet")+", "+(ms/1000).toFixed(1)+" s, Stimmen gesamt: "+speechSynthesis.getVoices().length+(navigator.audioSession?", Audio-Modus: "+navigator.audioSession.type:"")+"]"+(lastErr?" "+lastErr:" Hast du es gehört?")});
+ setTimeout(()=>{if(!started&&!lastErr)$("vstat").textContent+=" Nach 4 s noch nichts gestartet."},4000)};
+$("mtest").onclick=()=>{$("mstat").textContent="Ich höre zu …";listen(t=>$("mstat").textContent="„"+t+"“",t=>{const p=score("Ik studeer rechten",t).p;$("mstat").innerHTML="";const s=document.createElement("span");s.className=p>=67?"ok":"bad";s.textContent="„"+(t||"…")+"“ · "+(p>=67?"Mikrofon funktioniert!":"Nicht ganz erkannt, probier es nochmal.");$("mstat").append(s)},m=>$("mstat").textContent=m)};
+$("exp").onclick=async()=>{const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$("code").value=c;try{await navigator.clipboard.writeText(c);$("cstat").textContent="Kopiert."}catch(e){$("code").select();$("cstat").textContent="Code markiert, bitte kopieren."}};
+$("imp").onclick=()=>{try{merge(JSON.parse(decodeURIComponent(escape(atob($("code").value.trim())))));save();stats();cal();dots();$("cstat").textContent="Übernommen!"}catch(e){$("cstat").textContent="Der Code passt nicht."}};
+
+/* Sync auf claude.ai, falls verfügbar */
+(async()=>{try{if(!window.claude?.use)return;const [u,d]=await Promise.all([claude.use("user"),claude.use("db")]);if(!u||!d)return;uid=await u.id();db=d;const snap=await db.collection("data/users/"+uid).doc("progress").get();merge(snap&&(snap.data?snap.data():snap));save();stats();cal();dots()}catch(e){}})();
+
+$("snd").innerHTML=SND.map((s,i)=>`<button data-s="${i}"><b>${s.l}</b> · ${s.ex}<br><span class="tr">${s.d}</span></button>`).join("");
+document.querySelectorAll("#snd button").forEach(b=>b.onclick=()=>speak(SND[b.dataset.s].ex.replace(/,/g,"."),.6));
+stats();cal();mission();$("gbest").textContent=S.best?S.best+" / 10":"–";
+}
+</script>
+</body>
+</html>
