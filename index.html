@@ -300,7 +300,7 @@ const ERR={"not-allowed":"Mikrofon nicht erlaubt. In Safari: Symbol links in der
 /* iPhone-Workaround (WebKit-Bug 321436): Erkennung nie mit stop()/abort() abbrechen,
    jedes Mal eine neue Erkennung, gestartet ca. 0,4 s nach einem kurzen gesprochenen Hinweis.
    Hängt sie trotzdem, holt ein Neuladen der Seite das Mikrofon zurück. */
-let wd=null,cur_cb=null,busy=false;
+let wd=null,cur_cb=null,busy=false,micUsed=false;
 const fin=(c,fn)=>{if(c.done)return;c.done=true;clearTimeout(wd);if(cur_cb===c)cur_cb=null;fn()};
 const stopListen=()=>{clearTimeout(wd);if(cur_cb)cur_cb.done=true;cur_cb=null;rec=null;$("mic").classList.remove("on")};
 const listen=(onLive,onDone,onErr)=>{if(!SR){onErr("Dieser Browser kann nicht zuhören. Öffne die App in Safari oder nutz „Tippen statt sprechen“.");return}
@@ -308,7 +308,7 @@ const listen=(onLive,onDone,onErr)=>{if(!SR){onErr("Dieser Browser kann nicht zu
  try{player.pause()}catch(e){}
  const c={onLive,onDone,onErr,txt:"",alts:[],code:null,started:false,done:false};cur_cb=c;busy=true;
  let launched=false;
- const go=()=>{if(launched||c.done)return;launched=true;
+ const go=()=>{if(launched||c.done)return;launched=true;micUsed=true;
   const r=new SR();rec=r;r.lang="nl-NL";r.interimResults=true;r.continuous=false;r.maxAlternatives=3;
   r.onstart=()=>{c.started=true};
   r.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;c.txt=t;const lr=e.results[e.results.length-1];if(lr.isFinal){c.alts=[];for(let j=0;j<lr.length;j++)c.alts.push(lr[j].transcript)}if(!c.done)c.onLive(t)};
@@ -335,12 +335,17 @@ const judge=said=>{const s=S_[cur];const{p,parts}=score(s.nl,said);let note;
 $("play").onclick=()=>speak(S_[cur].nl);
 $("slow").onclick=()=>speak(S_[cur].nl,.6);
 $("hide").onclick=()=>{hidden=!hidden;$("hide").textContent=hidden?"Text zeigen":"Text verbergen";$("nl").classList.toggle("hid",hidden)};
-$("prev").onclick=()=>{stopListen();cur=(cur+S_.length-1)%S_.length;mission()};
-$("next").onclick=()=>{stopListen();cur=(cur+1)%S_.length;mission()};
+/* Auf dem iPhone klappt das Mikrofon zuverlässig nur beim ersten Mal nach dem Laden.
+   Deshalb lädt die App nach einem gesprochenen Satz beim Weiterblättern kurz neu (dauert < 1 s). */
+const goTo=n=>{stopListen();if(micUsed&&SR){reloadTo("mission",n);return}cur=n;mission()};
+$("prev").onclick=()=>goTo((cur+S_.length-1)%S_.length);
+$("next").onclick=()=>goTo((cur+1)%S_.length);
 $("check").onclick=()=>{if($("say").value.trim())judge($("say").value)};
-const stuckMsg=el=>{el.innerHTML="";const p=document.createElement("span");p.textContent="Das iPhone hört gerade nicht zu. Tippe auf „Mikrofon neu starten“, das lädt die Seite kurz neu.";const b=document.createElement("button");b.className="sec";b.style.marginTop="10px";b.textContent="Mikrofon neu starten";b.onclick=reloadKeep;el.append(p,document.createElement("br"),b)};
-const reloadKeep=()=>{try{save();sessionStorage.setItem("nl-resume",JSON.stringify({v:document.querySelector(".view.on").id.slice(2),cur}))}catch(e){}location.reload()};
+const reloadTo=(v,n,msg)=>{try{save();sessionStorage.setItem("nl-resume",JSON.stringify({v,cur:n,hidden,msg}))}catch(e){}document.body.style.opacity=".4";location.reload()};
+const reloadKeep=()=>reloadTo(document.querySelector(".view.on").id.slice(2),cur);
+const stuckMsg=el=>{el.textContent="Mikrofon wird neu gestartet …";setTimeout(()=>reloadTo(document.querySelector(".view.on").id.slice(2),cur,"Mikrofon ist wieder bereit: tippe nochmal."),700)};
 $("mic").onclick=()=>{if(cur_cb){$("live").textContent="Ich höre noch zu … sprich einfach.";return}
+ if(micUsed&&SR){reloadTo("mission",cur,"Bereit für den nächsten Versuch: tippe aufs Mikrofon.");return}
  $("mic").classList.add("on");$("live").textContent="Gleich geht's los …";$("res").innerHTML="";
  listen(t=>$("live").textContent="„"+t+"“",(t,alts)=>{$("mic").classList.remove("on");const cands=[t,...alts].filter(Boolean);if(!cands.length){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}
   const best=cands.reduce((a,b)=>score(S_[cur].nl,b).p>score(S_[cur].nl,a).p?b:a);$("live").textContent="„"+best+"“";judge(best)},
@@ -377,8 +382,9 @@ $("imp").onclick=()=>{try{merge(JSON.parse(decodeURIComponent(escape(atob($("cod
 
 $("snd").innerHTML=SND.map((s,i)=>`<button data-s="${i}"><b>${s.l}</b> · ${s.ex}<br><span class="tr">${s.d}</span></button>`).join("");
 document.querySelectorAll("#snd button").forEach(b=>b.onclick=()=>speak(SND[b.dataset.s].ex.replace(/,/g,"."),.6));
-try{const rs=JSON.parse(sessionStorage.getItem("nl-resume")||"null");if(rs){sessionStorage.removeItem("nl-resume");cur=rs.cur||0;show(rs.v||"mission")}}catch(e){}
-stats();cal();mission();$("gbest").textContent=S.best?S.best+" / 10":"–";
+try{const rs=JSON.parse(sessionStorage.getItem("nl-resume")||"null");if(rs){sessionStorage.removeItem("nl-resume");cur=rs.cur||0;hidden=!!rs.hidden;$("hide").textContent=hidden?"Text zeigen":"Text verbergen";show(rs.v||"mission");window._resumeMsg=rs.msg||""}}catch(e){}
+stats();cal();mission();try{if(window._resumeMsg){$("live").textContent=window._resumeMsg;$("mstat").textContent=window._resumeMsg}}catch(e){}
+$("gbest").textContent=S.best?S.best+" / 10":"–";
 }
 </script>
 </body>
