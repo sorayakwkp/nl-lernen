@@ -297,24 +297,30 @@ const speak=(t,r)=>new Promise(res=>{const k=clipKey(t,r);if(!k)return tts(t,r).
 /* Zuhören */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
 const ERR={"not-allowed":"Mikrofon nicht erlaubt. In Safari: Symbol links in der Adressleiste → Website-Einstellungen → Mikrofon → Erlauben.","service-not-allowed":"Diktieren ist am iPhone ausgeschaltet: Einstellungen → Allgemein → Tastatur → Diktierfunktion.","no-speech":"Ich habe nichts gehört. Nochmal tippen und gleich sprechen.","audio-capture":"Kein Mikrofon gefunden.","network":"Keine Verbindung zur Spracherkennung."};
-let wd=null,R=null,cur_cb=null;
-/* Eine einzige Spracherkennung, die immer wiederverwendet wird (iPhone bricht neue Instanzen oft mit "aborted" ab) */
-const getR=()=>{if(R)return R;R=new SR();R.lang="nl-NL";R.interimResults=true;R.continuous=false;R.maxAlternatives=3;
- R.onstart=()=>{if(cur_cb)cur_cb.started=true};
- R.onresult=e=>{const c=cur_cb;if(!c)return;let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;c.txt=t;const lr=e.results[e.results.length-1];if(lr.isFinal){c.alts=[];for(let j=0;j<lr.length;j++)c.alts.push(lr[j].transcript)}c.onLive(t)};
- R.onerror=e=>{if(cur_cb)cur_cb.code=e.error};
- R.onend=()=>{const c=cur_cb;if(!c)return;
-  if(!c.txt&&c.code==="aborted"&&!c.retried){c.retried=true;c.code=null;setTimeout(()=>{if(cur_cb===c){try{R.start()}catch(e){fin(c,()=>c.onErr("Tippe bitte nochmal."))}}},700);return}
-  fin(c,()=>{if(c.txt)c.onDone(c.txt,c.alts);else if(c.code==="aborted")c.onErr("Das Mikrofon war noch belegt. Tippe bitte nochmal.");else c.onErr(ERR[c.code]||(c.code?"Fehler: "+c.code:"Nichts verstanden. Nochmal tippen."))})};
- return R};
-const fin=(c,fn)=>{if(c.done)return;c.done=true;clearTimeout(wd);if(cur_cb===c){cur_cb=null;rec=null}fn()};
-const stopListen=()=>{clearTimeout(wd);const c=cur_cb;cur_cb=null;rec=null;if(c)c.done=true;try{R&&R.abort()}catch(e){}$("mic").classList.remove("on")};
+/* iPhone-Workaround (WebKit-Bug 321436): Erkennung nie mit stop()/abort() abbrechen,
+   jedes Mal eine neue Erkennung, gestartet ca. 0,4 s nach einem kurzen gesprochenen Hinweis.
+   Hängt sie trotzdem, holt ein Neuladen der Seite das Mikrofon zurück. */
+let wd=null,cur_cb=null,busy=false;
+const fin=(c,fn)=>{if(c.done)return;c.done=true;clearTimeout(wd);if(cur_cb===c)cur_cb=null;fn()};
+const stopListen=()=>{clearTimeout(wd);if(cur_cb)cur_cb.done=true;cur_cb=null;rec=null;$("mic").classList.remove("on")};
 const listen=(onLive,onDone,onErr)=>{if(!SR){onErr("Dieser Browser kann nicht zuhören. Öffne die App in Safari oder nutz „Tippen statt sprechen“.");return}
- if(cur_cb)stopListen();
+ if(busy){onErr("Einen Moment, das Mikrofon ist noch beschäftigt. Gleich nochmal tippen.");return}
  try{player.pause()}catch(e){}
- const r=getR();const c={onLive,onDone,onErr,txt:"",alts:[],code:null,started:false,done:false,retried:false};cur_cb=c;rec=r;
- wd=setTimeout(()=>{try{r.stop()}catch(e){}setTimeout(()=>{if(c.done)return;try{r.abort()}catch(e){}fin(c,()=>c.txt?c.onDone(c.txt,c.alts):c.onErr(c.started?"Nichts verstanden. Nochmal tippen.":"Das Mikrofon ist nicht angesprungen. Tippe bitte nochmal."))},1500)},12000);
- try{r.start();last=Date.now()}catch(e){fin(c,()=>c.onErr("Mikrofon startet nicht ("+e.message+"). Tippe bitte nochmal."))}};
+ const c={onLive,onDone,onErr,txt:"",alts:[],code:null,started:false,done:false};cur_cb=c;busy=true;
+ let launched=false;
+ const go=()=>{if(launched||c.done)return;launched=true;
+  const r=new SR();rec=r;r.lang="nl-NL";r.interimResults=true;r.continuous=false;r.maxAlternatives=3;
+  r.onstart=()=>{c.started=true};
+  r.onresult=e=>{let t="";for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript;c.txt=t;const lr=e.results[e.results.length-1];if(lr.isFinal){c.alts=[];for(let j=0;j<lr.length;j++)c.alts.push(lr[j].transcript)}if(!c.done)c.onLive(t)};
+  r.onerror=e=>{c.code=e.error};
+  r.onend=()=>{busy=false;if(rec===r)rec=null;fin(c,()=>{if(c.txt)c.onDone(c.txt,c.alts);else c.onErr(c.code==="aborted"?"STUCK":(ERR[c.code]||(c.code?"Fehler: "+c.code:"Nichts verstanden. Nochmal tippen.")))})};
+  try{r.start();last=Date.now()}catch(e){busy=false;fin(c,()=>c.onErr("STUCK"))}};
+ /* kurzer gesprochener Hinweis, danach 0,4 s warten */
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance("Nu jij.");u.lang="nl-NL";if(voice)u.voice=voice;u.rate=1;u.onend=()=>setTimeout(go,400);u.onerror=()=>setTimeout(go,400);speechSynthesis.speak(u)}catch(e){}
+ setTimeout(go,2200);
+ /* Sicherheitsnetz: nach 12 s Oberfläche freigeben, die Erkennung aber nicht abbrechen */
+ wd=setTimeout(()=>{fin(c,()=>c.txt?c.onDone(c.txt,c.alts):c.onErr("STUCK"));setTimeout(()=>{busy=false},4000)},12000);
+};
 
 /* Mission */
 let cur=0,hidden=false;
@@ -332,11 +338,14 @@ $("hide").onclick=()=>{hidden=!hidden;$("hide").textContent=hidden?"Text zeigen"
 $("prev").onclick=()=>{stopListen();cur=(cur+S_.length-1)%S_.length;mission()};
 $("next").onclick=()=>{stopListen();cur=(cur+1)%S_.length;mission()};
 $("check").onclick=()=>{if($("say").value.trim())judge($("say").value)};
-$("mic").onclick=()=>{if(cur_cb){const c=cur_cb;try{R.stop()}catch(e){}setTimeout(()=>{if(cur_cb===c){stopListen();$("live").textContent="Gestoppt. Tippe zum Sprechen."}},1500);return}
- $("mic").classList.add("on");$("live").textContent="Ich höre zu …";$("res").innerHTML="";
+const stuckMsg=el=>{el.innerHTML="";const p=document.createElement("span");p.textContent="Das iPhone hört gerade nicht zu. Tippe auf „Mikrofon neu starten“, das lädt die Seite kurz neu.";const b=document.createElement("button");b.className="sec";b.style.marginTop="10px";b.textContent="Mikrofon neu starten";b.onclick=reloadKeep;el.append(p,document.createElement("br"),b)};
+const reloadKeep=()=>{try{save();sessionStorage.setItem("nl-resume",JSON.stringify({v:document.querySelector(".view.on").id.slice(2),cur}))}catch(e){}location.reload()};
+$("mic").onclick=()=>{if(cur_cb){$("live").textContent="Ich höre noch zu … sprich einfach.";return}
+ $("mic").classList.add("on");$("live").textContent="Gleich geht's los …";$("res").innerHTML="";
  listen(t=>$("live").textContent="„"+t+"“",(t,alts)=>{$("mic").classList.remove("on");const cands=[t,...alts].filter(Boolean);if(!cands.length){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}
   const best=cands.reduce((a,b)=>score(S_[cur].nl,b).p>score(S_[cur].nl,a).p?b:a);$("live").textContent="„"+best+"“";judge(best)},
-  m=>{$("mic").classList.remove("on");$("live").textContent=m})};
+  m=>{$("mic").classList.remove("on");if(m==="STUCK")stuckMsg($("live"));else $("live").textContent=m});
+ setTimeout(()=>{if(cur_cb&&$("mic").classList.contains("on")&&$("live").textContent.startsWith("Gleich"))$("live").textContent="Ich höre zu … sprich jetzt."},2400)};
 
 /* Spiel */
 let g={r:0,score:0,item:null,t:null,lock:false};
@@ -359,7 +368,7 @@ $("vtest").onclick=()=>{lastErr="";const has="speechSynthesis" in window,vs=has?
  $("vstat").textContent=!has?"Keine Sprachausgabe in diesem Browser.":(vs.length?"Stimme: "+vs.map(v=>v.name).join(", ")+".":"Keine niederländische Stimme gefunden, ich versuche es trotzdem.")+" Spreche …";
  started=false;const t0=Date.now();speak("Hoi Soraya! Welkom in Rotterdam.").then(()=>{const ms=Date.now()-t0;$("vstat").textContent+=" ["+(started?"gestartet":"nicht gestartet")+", "+(ms/1000).toFixed(1)+" s, Stimmen gesamt: "+speechSynthesis.getVoices().length+(navigator.audioSession?", Audio-Modus: "+navigator.audioSession.type:"")+"]"+(lastErr?" "+lastErr:" Hast du es gehört?")});
  setTimeout(()=>{if(!started&&!lastErr)$("vstat").textContent+=" Nach 4 s noch nichts gestartet."},4000)};
-$("mtest").onclick=()=>{$("mstat").textContent="Ich höre zu …";listen(t=>$("mstat").textContent="„"+t+"“",t=>{const p=score("Ik studeer rechten",t).p;$("mstat").innerHTML="";const s=document.createElement("span");s.className=p>=67?"ok":"bad";s.textContent="„"+(t||"…")+"“ · "+(p>=67?"Mikrofon funktioniert!":"Nicht ganz erkannt, probier es nochmal.");$("mstat").append(s)},m=>$("mstat").textContent=m)};
+$("mtest").onclick=()=>{$("mstat").textContent="Ich höre zu …";listen(t=>$("mstat").textContent="„"+t+"“",t=>{const p=score("Ik studeer rechten",t).p;$("mstat").innerHTML="";const s=document.createElement("span");s.className=p>=67?"ok":"bad";s.textContent="„"+(t||"…")+"“ · "+(p>=67?"Mikrofon funktioniert!":"Nicht ganz erkannt, probier es nochmal.");$("mstat").append(s)},m=>{if(m==="STUCK")stuckMsg($("mstat"));else $("mstat").textContent=m})};
 $("exp").onclick=async()=>{const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$("code").value=c;try{await navigator.clipboard.writeText(c);$("cstat").textContent="Kopiert."}catch(e){$("code").select();$("cstat").textContent="Code markiert, bitte kopieren."}};
 $("imp").onclick=()=>{try{merge(JSON.parse(decodeURIComponent(escape(atob($("code").value.trim())))));save();stats();cal();dots();$("cstat").textContent="Übernommen!"}catch(e){$("cstat").textContent="Der Code passt nicht."}};
 
@@ -368,6 +377,7 @@ $("imp").onclick=()=>{try{merge(JSON.parse(decodeURIComponent(escape(atob($("cod
 
 $("snd").innerHTML=SND.map((s,i)=>`<button data-s="${i}"><b>${s.l}</b> · ${s.ex}<br><span class="tr">${s.d}</span></button>`).join("");
 document.querySelectorAll("#snd button").forEach(b=>b.onclick=()=>speak(SND[b.dataset.s].ex.replace(/,/g,"."),.6));
+try{const rs=JSON.parse(sessionStorage.getItem("nl-resume")||"null");if(rs){sessionStorage.removeItem("nl-resume");cur=rs.cur||0;show(rs.v||"mission")}}catch(e){}
 stats();cal();mission();$("gbest").textContent=S.best?S.best+" / 10":"–";
 }
 </script>
