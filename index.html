@@ -165,6 +165,8 @@ ol{padding-left:1.3em}
       <div class="speak">
         <button class="mic" id="mic" aria-label="Sprechen"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0h-2a5 5 0 0 1-10 0zM11 18h2v4h-2z"/></svg></button>
         <div class="live" id="live">Tippen und den Satz sprechen</div>
+        <input type="text" id="dict" hidden autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Hier erscheint, was du sagst" style="text-align:center;font-size:18px">
+        <details id="dicthelp" hidden style="width:100%"><summary>Kein Mikrofon auf der Tastatur?</summary><ol><li>Einstellungen → Allgemein → Tastatur → „Diktierfunktion“ einschalten.</li><li>Gleiche Seite → Tastaturen → Tastatur hinzufügen → Niederländisch.</li><li>In der App mit der Globus-Taste auf Niederländisch wechseln. Das iPhone merkt sich das.</li></ol></details>
       </div>
       <div class="res" id="res" aria-live="polite"></div>
       <details style="margin-top:12px"><summary>Tippen statt sprechen</summary><input type="text" id="say" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Satz hier eingeben oder diktieren"><div class="row" style="margin-top:10px"><button class="sec" id="check">Prüfen</button></div></details>
@@ -295,7 +297,10 @@ const clipKey=(t,r)=>{const i=S_.findIndex(x=>x.nl===t);if(i>-1)return "s"+i+(r&
 const speak=(t,r)=>new Promise(res=>{const k=clipKey(t,r);if(!k)return tts(t,r).then(res);audioMode("playback");last=Date.now();
  try{player.pause();player.onended=()=>{started=true;res()};player.onerror=()=>tts(t,r).then(res);player.src="audio/"+k+".mp3";player.currentTime=0;const p=player.play();if(p)p.then(()=>started=true).catch(e=>{lastErr="Audio blockiert: "+e.name;tts(t,r).then(res)})}catch(e){tts(t,r).then(res)}});
 /* Zuhören */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+/* Am iPhone/iPad ist die Web-Spracherkennung von Safari fehlerhaft (WebKit-Bug 321436):
+   dort nutzen wir das Diktat der iPhone-Tastatur, das zuverlässig funktioniert. */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const SR=IOS?null:(window.SpeechRecognition||window.webkitSpeechRecognition);let rec=null;
 const ERR={"not-allowed":"Mikrofon nicht erlaubt. In Safari: Symbol links in der Adressleiste → Website-Einstellungen → Mikrofon → Erlauben.","service-not-allowed":"Diktieren ist am iPhone ausgeschaltet: Einstellungen → Allgemein → Tastatur → Diktierfunktion.","no-speech":"Ich habe nichts gehört. Nochmal tippen und gleich sprechen.","audio-capture":"Kein Mikrofon gefunden.","network":"Keine Verbindung zur Spracherkennung."};
 /* iPhone-Workaround (WebKit-Bug 321436): Erkennung nie mit stop()/abort() abbrechen,
    jedes Mal eine neue Erkennung, gestartet ca. 0,4 s nach einem kurzen gesprochenen Hinweis.
@@ -303,7 +308,7 @@ const ERR={"not-allowed":"Mikrofon nicht erlaubt. In Safari: Symbol links in der
 let wd=null,cur_cb=null,busy=false,micUsed=false;
 const fin=(c,fn)=>{if(c.done)return;c.done=true;clearTimeout(wd);if(cur_cb===c)cur_cb=null;fn()};
 const stopListen=()=>{clearTimeout(wd);if(cur_cb)cur_cb.done=true;cur_cb=null;rec=null;$("mic").classList.remove("on")};
-const listen=(onLive,onDone,onErr)=>{if(!SR){onErr("Dieser Browser kann nicht zuhören. Öffne die App in Safari oder nutz „Tippen statt sprechen“.");return}
+const listen=(onLive,onDone,onErr)=>{if(!SR){onErr(IOS?"Am iPhone sprichst du über das Mikrofon der Tastatur: im Reiter „Sprechen“ aufs rote Mikrofon tippen.":"Dieser Browser kann nicht zuhören. Nutz „Tippen statt sprechen“.");return}
  if(busy){onErr("Einen Moment, das Mikrofon ist noch beschäftigt. Gleich nochmal tippen.");return}
  try{player.pause()}catch(e){}
  const c={onLive,onDone,onErr,txt:"",alts:[],code:null,started:false,done:false};cur_cb=c;busy=true;
@@ -327,7 +332,7 @@ let cur=0,hidden=false;
 const norm=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\b22\b/g,"tweeentwintig").split(/\s+/).filter(Boolean);
 const score=(target,said)=>{const pool=[...norm(said)];const tw=norm(target);let hit=0;const parts=tw.map(w=>{const i=pool.indexOf(w);if(i>-1){pool.splice(i,1);hit++;return[w,1]}return[w,0]});return{p:Math.round(hit/tw.length*100),parts}};
 const dots=()=>{$("dots").innerHTML=S_.map((_,i)=>`<i class="${S.m[i]?"m":""} ${i===cur?"c":""}"></i>`).join("")};
-const mission=()=>{const s=S_[cur];$("nl").textContent=s.nl;$("nl").classList.toggle("hid",hidden);$("de").textContent="DE · "+s.de;$("en").textContent="EN · "+s.en;$("tip").textContent=s.tip;$("say").value="";$("res").innerHTML="";$("live").textContent="Tippen und den Satz sprechen";dots()};
+const mission=()=>{const s=S_[cur];$("nl").textContent=s.nl;$("nl").classList.toggle("hid",hidden);$("de").textContent="DE · "+s.de;$("en").textContent="EN · "+s.en;$("tip").textContent=s.tip;$("say").value="";$("res").innerHTML="";$("live").textContent=IOS?"Tippe aufs Mikrofon, dann sprich über die Tastatur":"Tippen und den Satz sprechen";if($("dict")){$("dict").value="";$("dict").hidden=true}dots()};
 const judge=said=>{const s=S_[cur];const{p,parts}=score(s.nl,said);let note;
  if(p>=80){if(!S.m[cur]){S.m[cur]=1;S.xp+=20;note="Geschafft! +20 XP"}else{S.xp+=5;note="Sitzt! +5 XP"}}else note="Fast! Hör dir die roten Wörter langsam an.";
  save();stats();dots();cal();
@@ -344,7 +349,12 @@ $("check").onclick=()=>{if($("say").value.trim())judge($("say").value)};
 const reloadTo=(v,n,msg)=>{try{save();sessionStorage.setItem("nl-resume",JSON.stringify({v,cur:n,hidden,msg}))}catch(e){}document.body.style.opacity=".4";location.reload()};
 const reloadKeep=()=>reloadTo(document.querySelector(".view.on").id.slice(2),cur);
 const stuckMsg=el=>{el.textContent="Mikrofon wird neu gestartet …";setTimeout(()=>reloadTo(document.querySelector(".view.on").id.slice(2),cur,"Mikrofon ist wieder bereit: tippe nochmal."),700)};
-$("mic").onclick=()=>{if(cur_cb){$("live").textContent="Ich höre noch zu … sprich einfach.";return}
+let dictT=null;
+const dictMode=()=>{const d=$("dict");d.hidden=false;$("dicthelp").hidden=false;d.value="";$("res").innerHTML="";try{player.pause()}catch(e){}d.focus();$("live").textContent="Tippe auf der Tastatur unten rechts aufs Mikrofon und sprich den Satz."};
+$("dict").addEventListener("input",()=>{clearTimeout(dictT);const v=$("dict").value.trim();if(!v)return;$("live").textContent="„"+v+"“";dictT=setTimeout(()=>{judge($("dict").value)},1600)});
+$("dict").addEventListener("blur",()=>{clearTimeout(dictT);const v=$("dict").value.trim();if(v&&!$("res").textContent)judge(v)});
+$("mic").onclick=()=>{if(IOS){dictMode();return}
+ if(cur_cb){$("live").textContent="Ich höre noch zu … sprich einfach.";return}
  if(micUsed&&SR){reloadTo("mission",cur,"Bereit für den nächsten Versuch: tippe aufs Mikrofon.");return}
  $("mic").classList.add("on");$("live").textContent="Gleich geht's los …";$("res").innerHTML="";
  listen(t=>$("live").textContent="„"+t+"“",(t,alts)=>{$("mic").classList.remove("on");const cands=[t,...alts].filter(Boolean);if(!cands.length){$("live").textContent="Nichts verstanden. Nochmal tippen.";return}
